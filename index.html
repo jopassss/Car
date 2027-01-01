@@ -58,410 +58,438 @@
   <div id="handbrake">HB</div>
 </div>
 
-<script>
-  window.__err = function(msg){
-    var el = document.getElementById('loadText');
-    if (el) el.textContent = msg;
-    var box = document.getElementById('loader');
-    if (box) box.style.display = 'flex';
-    console.error(msg);
-  };
-  window.addEventListener('error', function(e){
-    window.__err('ОШИБКА: ' + (e.message || 'неизвестно'));
-  });
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+}}
 </script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"
-        onerror="window.__err('Не загрузился three.min.js')"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/js/loaders/GLTFLoader.js"
-        onerror="window.__err('Не загрузился GLTFLoader.js')"></script>
+const MODEL_URL = './d1gp_2018_osaka_22_hirano_tire_toyota_chaser.glb';
+const wrap = document.getElementById('wrap');
 
-<script>
-(function(){
-  if (!window.THREE) { window.__err('THREE не загрузился'); return; }
-  if (!THREE.GLTFLoader) { window.__err('GLTFLoader не загрузился'); return; }
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87b5d6);
+scene.fog = new THREE.Fog(0x87b5d6, 140, 420);
 
-  var MODEL_URL = './d1gp_2018_osaka_22_hirano_tire_toyota_chaser.glb';
-  var wrap = document.getElementById('wrap');
+const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 1000);
+camera.position.set(0, 6, 12);
 
-  var scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x87b5d6);
-  scene.fog = new THREE.Fog(0x87b5d6, 140, 420);
+const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.domElement.style.cssText = 'display:block;position:absolute;inset:0;';
+wrap.appendChild(renderer.domElement);
 
-  var camera = new THREE.PerspectiveCamera(62, 1, 0.1, 1000);
-  camera.position.set(0, 6, 12);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 1.15));
+const sun = new THREE.DirectionalLight(0xffffff, 2.4);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.camera.left = -80; sun.shadow.camera.right = 80;
+sun.shadow.camera.top = 80; sun.shadow.camera.bottom = -80;
+sun.shadow.camera.near = 1; sun.shadow.camera.far = 300;
+scene.add(sun); scene.add(sun.target);
 
-  var renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.domElement.style.cssText = 'display:block;position:absolute;inset:0;';
-  wrap.appendChild(renderer.domElement);
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(900, 900),
+  new THREE.MeshStandardMaterial({color:0x2e4630, roughness:1})
+);
+ground.rotation.x = -Math.PI/2;
+ground.receiveShadow = true;
+scene.add(ground);
 
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 1.15));
-  var sun = new THREE.DirectionalLight(0xffffff, 2.4);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
-  sun.shadow.camera.left = -80; sun.shadow.camera.right = 80;
-  sun.shadow.camera.top = 80; sun.shadow.camera.bottom = -80;
-  sun.shadow.camera.near = 1; sun.shadow.camera.far = 300;
-  scene.add(sun); scene.add(sun.target);
+const TRACK_W = 14;
+const waypoints = [
+  [0, 30], [0, 0], [10, -20], [30, -25], [50, -20],
+  [62, -5], [65, 15], [65, 35], [65, 55],
+  [65, 70], [65, 90], [65, 110], [55, 125], [35, 130], [15, 130],
+  [0, 120], [-10, 100], [-10, 75], [-5, 55], [-2, 35]
+];
+const JUMP_EDGE = waypoints[9];
+const TRACK_HALF = TRACK_W / 2;
 
-  var ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(900, 900),
-    new THREE.MeshStandardMaterial({color:0x2e4630, roughness:1})
-  );
-  ground.rotation.x = -Math.PI/2;
-  ground.receiveShadow = true;
-  scene.add(ground);
-
-  var TRACK_W = 14;
-  var waypoints = [
-    [0, 30], [0, 0], [10, -20], [30, -25], [50, -20],
-    [62, -5], [65, 15], [65, 35], [65, 55],
-    [65, 70], [65, 90], [65, 110], [55, 125], [35, 130], [15, 130],
-    [0, 120], [-10, 100], [-10, 75], [-5, 55], [-2, 35]
-  ];
-  var JUMP_EDGE = waypoints[9];
-  var TRACK_HALF = TRACK_W / 2;
-
-  function buildRibbon(pts, w) {
-    var verts = [], idx = [], n = pts.length;
-    for (var i = 0; i < n; i++) {
-      var p0 = pts[(i-1+n)%n], p1 = pts[i], p2 = pts[(i+1)%n];
-      var tx = p2[0]-p0[0], tz = p2[1]-p0[1];
-      var tl = Math.hypot(tx,tz)||1; tx/=tl; tz/=tl;
-      var nx = -tz, nz = tx;
-      verts.push(p1[0]+nx*w/2, 0, p1[1]+nz*w/2);
-      verts.push(p1[0]-nx*w/2, 0, p1[1]-nz*w/2);
-    }
-    for (var j = 0; j < n; j++) {
-      var a = j*2, b = ((j+1)%n)*2;
-      idx.push(a,b,a+1, b,b+1,a+1);
-    }
-    var g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(verts,3));
-    g.setIndex(idx); g.computeVertexNormals();
-    return g;
+function buildRibbon(pts, w) {
+  const verts = [], idx = [], n = pts.length;
+  for (let i = 0; i < n; i++) {
+    const p0 = pts[(i-1+n)%n], p1 = pts[i], p2 = pts[(i+1)%n];
+    let tx = p2[0]-p0[0], tz = p2[1]-p0[1];
+    const tl = Math.hypot(tx,tz)||1; tx/=tl; tz/=tl;
+    const nx = -tz, nz = tx;
+    verts.push(p1[0]+nx*w/2, 0, p1[1]+nz*w/2);
+    verts.push(p1[0]-nx*w/2, 0, p1[1]-nz*w/2);
   }
-
-  var road = new THREE.Mesh(buildRibbon(waypoints, TRACK_W),
-    new THREE.MeshStandardMaterial({color:0x3a3a3a, roughness:.9}));
-  road.position.y = 0.02; road.receiveShadow = true; scene.add(road);
-
-  var edge = new THREE.Mesh(buildRibbon(waypoints, TRACK_W + 2),
-    new THREE.MeshStandardMaterial({color:0x6a6a6a, roughness:.95}));
-  edge.position.y = 0.01; edge.receiveShadow = true; scene.add(edge);
-
-  var lineMat = new THREE.MeshBasicMaterial({color:0xffffff});
-  for (var i = 0; i < waypoints.length; i++) {
-    var p0 = waypoints[i], p1 = waypoints[(i+1)%waypoints.length];
-    var len = Math.hypot(p1[0]-p0[0], p1[1]-p0[1]);
-    if (len < 4) continue;
-    var segs = Math.floor(len/4);
-    var ang = Math.atan2(p1[0]-p0[0], p1[1]-p0[1]);
-    for (var j = 0; j < segs; j += 2) {
-      var t = j/segs;
-      var dash = new THREE.Mesh(new THREE.BoxGeometry(0.3,0.01,2), lineMat);
-      dash.position.set(p0[0]+(p1[0]-p0[0])*t, 0.05, p0[1]+(p1[1]-p0[1])*t);
-      dash.rotation.y = ang;
-      scene.add(dash);
-    }
+  for (let i = 0; i < n; i++) {
+    const a = i*2, b = ((i+1)%n)*2;
+    idx.push(a,b,a+1, b,b+1,a+1);
   }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(verts,3));
+  g.setIndex(idx); g.computeVertexNormals();
+  return g;
+}
 
-  var wallMat = new THREE.MeshStandardMaterial({color:0xff3838, roughness:.7});
-  (function buildWalls(){
-    var n = waypoints.length;
-    for (var i = 0; i < n; i++) {
-      if (i >= 8 && i <= 11) continue;
-      var p0 = waypoints[i], p1 = waypoints[(i+1)%n];
-      var dx = p1[0]-p0[0], dz = p1[1]-p0[1];
-      var len = Math.hypot(dx,dz);
-      if (len < 0.1) continue;
-      var nx = -dz/len, nz = dx/len;
-      var ang = Math.atan2(dx,dz);
-      [1, -1].forEach(function(s){
-        var wx = (p0[0]+p1[0])/2 + nx*(TRACK_HALF+1)*s;
-        var wz = (p0[1]+p1[1])/2 + nz*(TRACK_HALF+1)*s;
-        var w = new THREE.Mesh(new THREE.BoxGeometry(0.4,1.1,len), wallMat);
-        w.position.set(wx, 0.55, wz);
-        w.rotation.y = ang;
-        w.castShadow = true; w.receiveShadow = true;
-        scene.add(w);
-      });
-    }
-  })();
+const road = new THREE.Mesh(buildRibbon(waypoints, TRACK_W),
+  new THREE.MeshStandardMaterial({color:0x3a3a3a, roughness:.9}));
+road.position.y = 0.02; road.receiveShadow = true; scene.add(road);
 
-  var jumpMark = new THREE.Mesh(
-    new THREE.PlaneGeometry(TRACK_W, 1.5),
-    new THREE.MeshBasicMaterial({color:0xffff00, transparent:true, opacity:0.85})
-  );
-  jumpMark.rotation.x = -Math.PI/2;
-  jumpMark.position.set(JUMP_EDGE[0], 0.06, JUMP_EDGE[1]);
-  scene.add(jumpMark);
+const edge = new THREE.Mesh(buildRibbon(waypoints, TRACK_W + 2),
+  new THREE.MeshStandardMaterial({color:0x6a6a6a, roughness:.95}));
+edge.position.y = 0.01; edge.receiveShadow = true; scene.add(edge);
 
-  var rampBox = new THREE.Mesh(
-    new THREE.BoxGeometry(TRACK_W, 0.6, 14),
-    new THREE.MeshStandardMaterial({color:0x4a4a4a, roughness:.8})
-  );
-  rampBox.position.set(JUMP_EDGE[0], 1.4, JUMP_EDGE[1] - 7);
-  rampBox.rotation.x = -0.18;
-  rampBox.castShadow = true; rampBox.receiveShadow = true;
-  scene.add(rampBox);
+const lineMat = new THREE.MeshBasicMaterial({color:0xffffff});
+for (let i = 0; i < waypoints.length; i++) {
+  const p0 = waypoints[i], p1 = waypoints[(i+1)%waypoints.length];
+  const len = Math.hypot(p1[0]-p0[0], p1[1]-p0[1]);
+  if (len < 4) continue;
+  const segs = Math.floor(len/4);
+  const ang = Math.atan2(p1[0]-p0[0], p1[1]-p0[1]);
+  for (let j = 0; j < segs; j += 2) {
+    const t = j/segs;
+    const dash = new THREE.Mesh(new THREE.BoxGeometry(0.3,0.01,2), lineMat);
+    dash.position.set(p0[0]+(p1[0]-p0[0])*t, 0.05, p0[1]+(p1[1]-p0[1])*t);
+    dash.rotation.y = ang;
+    scene.add(dash);
+  }
+}
 
-  var trunkMat = new THREE.MeshStandardMaterial({color:0x8a6a4a, roughness:.9});
-  var leafMat  = new THREE.MeshStandardMaterial({color:0x2f6b3a, roughness:.9});
-  for (var ti = 0; ti < 110; ti++) {
-    var x = (Math.random()-0.5)*500, z = (Math.random()-0.5)*500;
-    var onTrack = false;
-    for (var wj = 0; wj < waypoints.length; wj++) {
-      if (Math.hypot(waypoints[wj][0]-x, waypoints[wj][1]-z) < TRACK_HALF + 5) { onTrack = true; break; }
-    }
-    if (onTrack) continue;
-    if (Math.random() < 0.6) {
-      var t = new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.4,2.5,6), trunkMat);
-      t.position.set(x,1.25,z); t.castShadow = true; scene.add(t);
-      var c = new THREE.Mesh(new THREE.ConeGeometry(1.6,4,7), leafMat);
-      c.position.set(x,4,z); c.castShadow = true; scene.add(c);
-    } else {
-      var r = new THREE.Mesh(new THREE.DodecahedronGeometry(0.6+Math.random()*1.0,0), trunkMat);
-      r.position.set(x,0.5,z); r.rotation.set(Math.random()*3,Math.random()*3,Math.random()*3);
-      r.castShadow = true; r.receiveShadow = true; scene.add(r);
+const wallMat = new THREE.MeshStandardMaterial({color:0xff3838, roughness:.7});
+function buildWalls() {
+  const n = waypoints.length;
+  for (let i = 0; i < n; i++) {
+    if (i >= 8 && i <= 11) continue;
+    const p0 = waypoints[i], p1 = waypoints[(i+1)%n];
+    const dx = p1[0]-p0[0], dz = p1[1]-p0[1];
+    const len = Math.hypot(dx,dz);
+    if (len < 0.1) continue;
+    const nx = -dz/len, nz = dx/len;
+    const ang = Math.atan2(dx,dz);
+    for (const s of [1, -1]) {
+      const wx = (p0[0]+p1[0])/2 + nx*(TRACK_HALF+1)*s;
+      const wz = (p0[1]+p1[1])/2 + nz*(TRACK_HALF+1)*s;
+      const w = new THREE.Mesh(new THREE.BoxGeometry(0.4,1.1,len), wallMat);
+      w.position.set(wx, 0.55, wz);
+      w.rotation.y = ang;
+      w.castShadow = true; w.receiveShadow = true;
+      scene.add(w);
     }
   }
+}
+buildWalls();
 
-  var car = new THREE.Group();
-  var modelPivot = new THREE.Group();
-  car.add(modelPivot);
-  scene.add(car);
+const jumpMark = new THREE.Mesh(
+  new THREE.PlaneGeometry(TRACK_W, 1.5),
+  new THREE.MeshBasicMaterial({color:0xffff00, transparent:true, opacity:0.85})
+);
+jumpMark.rotation.x = -Math.PI/2;
+jumpMark.position.set(JUMP_EDGE[0], 0.06, JUMP_EDGE[1]);
+scene.add(jumpMark);
 
-  var loadFill = document.getElementById('loadFill');
-  var loadText = document.getElementById('loadText');
-  loadText.textContent = 'Загрузка модели… 0%';
+const rampBox = new THREE.Mesh(
+  new THREE.BoxGeometry(TRACK_W, 0.6, 14),
+  new THREE.MeshStandardMaterial({color:0x4a4a4a, roughness:.8})
+);
+rampBox.position.set(JUMP_EDGE[0], 1.4, JUMP_EDGE[1] - 7);
+rampBox.rotation.x = -0.18;
+rampBox.castShadow = true; rampBox.receiveShadow = true;
+scene.add(rampBox);
 
-  var loader = new THREE.GLTFLoader();
-  loader.load(MODEL_URL, function(gltf){
-    var m = gltf.scene;
-    var box = new THREE.Box3().setFromObject(m);
-    var size = new THREE.Vector3(), center = new THREE.Vector3();
-    box.getSize(size); box.getCenter(center);
-    var longSide = Math.max(size.x, size.z);
-    m.scale.setScalar(4.6 / Math.max(longSide, 0.001));
-    if (size.x > size.z * 1.15) modelPivot.rotation.y = Math.PI/2;
-    modelPivot.rotation.y += Math.PI;
-    modelPivot.add(m);
-    modelPivot.updateMatrixWorld(true);
-    box = new THREE.Box3().setFromObject(modelPivot);
-    box.getSize(size); box.getCenter(center);
-    modelPivot.position.x -= center.x;
-    modelPivot.position.z -= center.z;
-    modelPivot.position.y -= box.min.y;
-    m.traverse(function(o){ if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-
-    loadFill.style.width = '100%';
-    loadText.textContent = 'Готово';
-    setTimeout(function(){
-      document.getElementById('loader').style.display = 'none';
-      document.getElementById('menu').style.display = 'flex';
-    }, 450);
-  }, function(p){
-    if (p && p.total) {
-      var pct = Math.round(p.loaded/p.total*100);
-      loadFill.style.width = pct + '%';
-      loadText.textContent = 'Загрузка модели… ' + pct + '%';
-    }
-  }, function(err){
-    console.error(err);
-    loadText.textContent = 'Ошибка загрузки модели — заглушка';
-    var stub = new THREE.Mesh(new THREE.BoxGeometry(2,1,4),
-      new THREE.MeshStandardMaterial({color:0xcc3333}));
-    stub.position.y = 0.5; stub.castShadow = true;
-    modelPivot.add(stub);
-    setTimeout(function(){
-      document.getElementById('loader').style.display = 'none';
-      document.getElementById('menu').style.display = 'flex';
-    }, 800);
-  });
-
-  var input = {left:false, right:false, gas:false, brake:false, handbrake:false};
-  function bind(id, key){
-    var el = document.getElementById(id);
-    var on  = function(e){ e.preventDefault(); input[key] = true;  el.classList.add('on'); };
-    var off = function(e){ e.preventDefault(); input[key] = false; el.classList.remove('on'); };
-    el.addEventListener('pointerdown', on);
-    el.addEventListener('pointerup', off);
-    el.addEventListener('pointercancel', off);
-    el.addEventListener('pointerleave', off);
+const trunkMat = new THREE.MeshStandardMaterial({color:0x8a6a4a, roughness:.9});
+const leafMat  = new THREE.MeshStandardMaterial({color:0x2f6b3a, roughness:.9});
+for (let i = 0; i < 110; i++) {
+  const x = (Math.random()-0.5)*500, z = (Math.random()-0.5)*500;
+  let onTrack = false;
+  for (let j = 0; j < waypoints.length; j++) {
+    if (Math.hypot(waypoints[j][0]-x, waypoints[j][1]-z) < TRACK_HALF + 5) { onTrack = true; break; }
   }
-  bind('left','left'); bind('right','right'); bind('gas','gas');
-  bind('brake','brake'); bind('handbrake','handbrake');
+  if (onTrack) continue;
+  if (Math.random() < 0.6) {
+    const t = new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.4,2.5,6), trunkMat);
+    t.position.set(x,1.25,z); t.castShadow = true; scene.add(t);
+    const c = new THREE.Mesh(new THREE.ConeGeometry(1.6,4,7), leafMat);
+    c.position.set(x,4,z); c.castShadow = true; scene.add(c);
+  } else {
+    const r = new THREE.Mesh(new THREE.DodecahedronGeometry(0.6+Math.random()*1.0,0), trunkMat);
+    r.position.set(x,0.5,z); r.rotation.set(Math.random()*3,Math.random()*3,Math.random()*3);
+    r.castShadow = true; r.receiveShadow = true; scene.add(r);
+  }
+}
 
-  document.addEventListener('keydown', function(e){
-    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') input.left = true;
-    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') input.right = true;
-    if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') input.gas = true;
-    if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') input.brake = true;
-    if (e.key === ' ') input.handbrake = true;
-  });
-  document.addEventListener('keyup', function(e){
-    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') input.left = false;
-    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') input.right = false;
-    if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') input.gas = false;
-    if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') input.brake = false;
-    if (e.key === ' ') input.handbrake = false;
-  });
+const car = new THREE.Group();
+const modelPivot = new THREE.Group();
+car.add(modelPivot);
+scene.add(car);
 
-  var C = {
-    x: waypoints[0][0], z: waypoints[0][1], y: 0,
-    vx: 0, vz: 0, vy: 0,
-    heading: 0, yawRate: 0,
-    onGround: true, jumped: false,
-    score: 0, driftActive: false, driftTime: 0
-  };
+const loadFill = document.getElementById('loadFill');
+const loadText = document.getElementById('loadText');
 
-  var MAX_SPEED = 32, REVERSE_MAX = 10;
-  var ACCEL = 16, BRAKE_FORCE = 30, DRAG = 0.5;
-  var GRAVITY = 22;
-  var STEER_RATE = 3.0, SELF_ALIGN = 1.4;
-  var GRIP_NORMAL = 7.0, GRIP_HANDBRAKE = 1.2, GRIP_POWER = 0.75;
+new GLTFLoader().load(MODEL_URL, (gltf) => {
+  const m = gltf.scene;
+  let box = new THREE.Box3().setFromObject(m);
+  const size = new THREE.Vector3(), center = new THREE.Vector3();
+  box.getSize(size); box.getCenter(center);
+  const longSide = Math.max(size.x, size.z);
+  m.scale.setScalar(4.6 / Math.max(longSide, 0.001));
+  if (size.x > size.z * 1.15) modelPivot.rotation.y = Math.PI/2;
+  modelPivot.rotation.y += Math.PI;
+  modelPivot.add(m);
+  modelPivot.updateMatrixWorld(true);
+  box = new THREE.Box3().setFromObject(modelPivot);
+  box.getSize(size); box.getCenter(center);
+  modelPivot.position.x -= center.x;
+  modelPivot.position.z -= center.z;
+  modelPivot.position.y -= box.min.y;
+  m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  loadFill.style.width = '100%';
+  loadText.textContent = 'Готово';
+  setTimeout(() => {
+    document.getElementById('loader').style.display = 'none';
+    document.getElementById('menu').style.display = 'flex';
+  }, 450);
+}, (p) => {
+  if (p.total) {
+    const pct = Math.round(p.loaded/p.total*100);
+    loadFill.style.width = pct + '%';
+    loadText.textContent = 'Загрузка модели… ' + pct + '%';
+  }
+}, (err) => {
+  console.error(err);
+  loadText.textContent = 'Ошибка загрузки — заглушка';
+  const stub = new THREE.Mesh(new THREE.BoxGeometry(2,1,4),
+    new THREE.MeshStandardMaterial({color:0xcc3333}));
+  stub.position.y = 0.5; stub.castShadow = true;
+  modelPivot.add(stub);
+  setTimeout(() => {
+    document.getElementById('loader').style.display = 'none';
+    document.getElementById('menu').style.display = 'flex';
+  }, 800);
+});
 
-  function nearestTrackPoint(x, z){
-    var bestD = Infinity, bx = 0, bz = 0;
-    var n = waypoints.length;
-    for (var i = 0; i < n; i++) {
-      var p0 = waypoints[i], p1 = waypoints[(i+1)%n];
-      var dx = p1[0]-p0[0], dz = p1[1]-p0[1];
-      var l2 = dx*dx + dz*dz;
-      if (l2 < 0.01) continue;
-      var t = ((x-p0[0])*dx + (z-p0[1])*dz) / l2;
-      t = Math.max(0, Math.min(1, t));
-      var px = p0[0]+dx*t, pz = p0[1]+dz*t;
-      var d = Math.hypot(x-px, z-pz);
-      if (d < bestD) { bestD = d; bx = px; bz = pz; }
+const input = {left:false, right:false, gas:false, brake:false, handbrake:false};
+function bind(id, key) {
+  const el = document.getElementById(id);
+  const on  = e => { e.preventDefault(); input[key] = true;  el.classList.add('on'); };
+  const off = e => { e.preventDefault(); input[key] = false; el.classList.remove('on'); };
+  el.addEventListener('pointerdown', on);
+  el.addEventListener('pointerup', off);
+  el.addEventListener('pointercancel', off);
+  el.addEventListener('pointerleave', off);
+}
+bind('left','left'); bind('right','right'); bind('gas','gas');
+bind('brake','brake'); bind('handbrake','handbrake');
+
+addEventListener('keydown', e => {
+  if (['ArrowLeft','a','A'].includes(e.key)) input.left = true;
+  if (['ArrowRight','d','D'].includes(e.key)) input.right = true;
+  if (['ArrowUp','w','W'].includes(e.key)) input.gas = true;
+  if (['ArrowDown','s','S'].includes(e.key)) input.brake = true;
+  if (e.key === ' ') input.handbrake = true;
+});
+addEventListener('keyup', e => {
+  if (['ArrowLeft','a','A'].includes(e.key)) input.left = false;
+  if (['ArrowRight','d','D'].includes(e.key)) input.right = false;
+  if (['ArrowUp','w','W'].includes(e.key)) input.gas = false;
+  if (['ArrowDown','s','S'].includes(e.key)) input.brake = false;
+  if (e.key === ' ') input.handbrake = false;
+});
+
+const C = {
+  x: waypoints[0][0], z: waypoints[0][1], y: 0,
+  vx: 0, vz: 0, vy: 0,
+  heading: 0, yawRate: 0,
+  onGround: true, jumped: false,
+  score: 0, driftActive: false, driftTime: 0
+};
+
+const MAX_SPEED = 32, REVERSE_MAX = 10;
+const ACCEL = 16, BRAKE_FORCE = 30, DRAG = 0.5;
+const GRAVITY = 22;
+const STEER_RATE = 3.0, SELF_ALIGN = 1.4;
+const GRIP_NORMAL = 7.0, GRIP_HANDBRAKE = 1.2, GRIP_POWER = 0.75;
+
+function nearestTrackPoint(x, z) {
+  let bestD = Infinity, bx = 0, bz = 0;
+  const n = waypoints.length;
+  for (let i = 0; i < n; i++) {
+    const p0 = waypoints[i], p1 = waypoints[(i+1)%n];
+    const dx = p1[0]-p0[0], dz = p1[1]-p0[1];
+    const l2 = dx*dx + dz*dz;
+    if (l2 < 0.01) continue;
+    let t = ((x-p0[0])*dx + (z-p0[1])*dz) / l2;
+    t = Math.max(0, Math.min(1, t));
+    const px = p0[0]+dx*t, pz = p0[1]+dz*t;
+    const d = Math.hypot(x-px, z-pz);
+    if (d < bestD) { bestD = d; bx = px; bz = pz; }
+  }
+  return { d: bestD, x: bx, z: bz };
+}
+
+function updatePhysics(dt) {
+  const throttle = input.gas ? 1 : 0;
+  const brake = input.brake ? 1 : 0;
+  const hb = input.handbrake ? 1 : 0;
+  const steer = (input.left ? 1 : 0) - (input.right ? 1 : 0);
+
+  const cosH = Math.cos(C.heading), sinH = Math.sin(C.heading);
+  const fx = -sinH, fz = -cosH;
+  const rx = cosH, rz = -sinH;
+
+  let vFwd = C.vx*fx + C.vz*fz;
+  let vLat = C.vx*rx + C.vz*rz;
+  const speed = Math.hypot(C.vx, C.vz);
+
+  if (C.onGround) {
+    if (throttle) {
+      const power = Math.max(0.25, 1 - Math.abs(vFwd)/MAX_SPEED);
+      vFwd += ACCEL * power * dt;
     }
-    return { d: bestD, x: bx, z: bz };
+    if (brake) {
+      if (vFwd > 0.5) vFwd -= BRAKE_FORCE * dt;
+      else vFwd -= ACCEL * 0.6 * dt;
+    }
+    if (!throttle && !brake) {
+      const eb = 4 * dt;
+      if (Math.abs(vFwd) <= eb) vFwd = 0;
+      else vFwd -= Math.sign(vFwd) * eb;
+    }
+    vFwd -= vFwd * DRAG * dt;
+    vFwd = Math.max(-REVERSE_MAX, Math.min(MAX_SPEED, vFwd));
   }
 
-  function updatePhysics(dt){
-    var throttle = input.gas ? 1 : 0;
-    var brake = input.brake ? 1 : 0;
-    var hb = input.handbrake ? 1 : 0;
-    var steer = (input.left ? 1 : 0) - (input.right ? 1 : 0);
+  if (C.onGround) {
+    let grip = GRIP_NORMAL;
+    if (hb) grip = GRIP_HANDBRAKE;
+    if (throttle && Math.abs(vFwd) > 4) grip *= GRIP_POWER;
+    vLat *= Math.exp(-grip * dt);
+  }
 
-    var cosH = Math.cos(C.heading), sinH = Math.sin(C.heading);
-    var fx = -sinH, fz = -cosH;
-    var rx = cosH, rz = -sinH;
-
-    var vFwd = C.vx*fx + C.vz*fz;
-    var vLat = C.vx*rx + C.vz*rz;
-    var speed = Math.hypot(C.vx, C.vz);
-
-    if (C.onGround) {
-      if (throttle) {
-        var power = Math.max(0.25, 1 - Math.abs(vFwd)/MAX_SPEED);
-        vFwd += ACCEL * power * dt;
-      }
-      if (brake) {
-        if (vFwd > 0.5) vFwd -= BRAKE_FORCE * dt;
-        else vFwd -= ACCEL * 0.6 * dt;
-      }
-      if (!throttle && !brake) {
-        var eb = 4 * dt;
-        if (Math.abs(vFwd) <= eb) vFwd = 0;
-        else vFwd -= Math.sign(vFwd) * eb;
-      }
-      vFwd -= vFwd * DRAG * dt;
-      vFwd = Math.max(-REVERSE_MAX, Math.min(MAX_SPEED, vFwd));
+  if (C.onGround) {
+    const steerAngle = steer * 0.65;
+    const speedFactor = Math.min(Math.abs(vFwd)/6, 1);
+    let targetYaw = steerAngle * speedFactor * STEER_RATE * Math.sign(vFwd || 1);
+    const slipAngle = Math.atan2(vLat, Math.abs(vFwd) + 0.5);
+    targetYaw -= slipAngle * SELF_ALIGN;
+    if (hb && Math.abs(vFwd) > 3) {
+      targetYaw += steer * 1.6 * speedFactor;
     }
+    C.yawRate += (targetYaw - C.yawRate) * Math.min(1, dt * 8);
+    C.heading += C.yawRate * dt;
+  }
 
-    if (C.onGround) {
-      var grip = GRIP_NORMAL;
-      if (hb) grip = GRIP_HANDBRAKE;
-      if (throttle && Math.abs(vFwd) > 4) grip *= GRIP_POWER;
-      vLat *= Math.exp(-grip * dt);
-    }
+  C.vx = fx * vFwd + rx * vLat;
+  C.vz = fz * vFwd + rz * vLat;
+  C.x += C.vx * dt;
+  C.z += C.vz * dt;
 
-    if (C.onGround) {
-      var steerAngle = steer * 0.65;
-      var speedFactor = Math.min(Math.abs(vFwd)/6, 1);
-      var targetYaw = steerAngle * speedFactor * STEER_RATE * Math.sign(vFwd || 1);
-      var slipAngle = Math.atan2(vLat, Math.abs(vFwd) + 0.5);
-      targetYaw -= slipAngle * SELF_ALIGN;
-      if (hb && Math.abs(vFwd) > 3) {
-        targetYaw += steer * 1.6 * speedFactor;
-      }
-      C.yawRate += (targetYaw - C.yawRate) * Math.min(1, dt * 8);
-      C.heading += C.yawRate * dt;
-    }
+  const distJ = Math.hypot(C.x - JUMP_EDGE[0], C.z - JUMP_EDGE[1]);
+  if (C.onGround && !C.jumped && distJ < 4 && speed > 8) {
+    C.vy = Math.min(14, 5 + speed * 0.3);
+    C.onGround = false;
+    C.jumped = true;
+  }
+  if (C.jumped && distJ > 28) C.jumped = false;
 
-    C.vx = fx * vFwd + rx * vLat;
-    C.vz = fz * vFwd + rz * vLat;
-    C.x += C.vx * dt;
-    C.z += C.vz * dt;
+  if (!C.onGround) {
+    C.vy -= GRAVITY * dt;
+    C.y += C.vy * dt;
+    if (C.y <= 0) { C.y = 0; C.vy = 0; C.onGround = true; }
+  }
 
-    var distJ = Math.hypot(C.x - JUMP_EDGE[0], C.z - JUMP_EDGE[1]);
-    if (C.onGround && !C.jumped && distJ < 4 && speed > 8) {
-      C.vy = Math.min(14, 5 + speed * 0.3);
-      C.onGround = false;
-      C.jumped = true;
-    }
-    if (C.jumped && distJ > 28) C.jumped = false;
-
-    if (!C.onGround) {
-      C.vy -= GRAVITY * dt;
-      C.y += C.vy * dt;
-      if (C.y <= 0) { C.y = 0; C.vy = 0; C.onGround = true; }
-    }
-
-    if (C.onGround) {
-      var np = nearestTrackPoint(C.x, C.z);
-      if (np.d > TRACK_HALF + 1) {
-        var ratio = (TRACK_HALF + 1) / np.d;
-        C.x = np.x + (C.x - np.x) * ratio;
-        C.z = np.z + (C.z - np.z) * ratio;
-        C.vx *= 0.55;
-        C.vz *= 0.55;
-      }
-    }
-
-    var driftAngle = Math.atan2(vLat, Math.abs(vFwd) + 0.1);
-    var absAng = Math.abs(driftAngle);
-    var absSpd = Math.abs(vFwd);
-    if (absAng > 0.35 && absSpd > 6 && C.onGround) {
-      C.driftActive = true;
-      C.score += absSpd * absAng * 3.5 * dt;
-      C.driftTime += dt;
-    } else {
-      C.driftActive = false;
-      C.driftTime = 0;
+  if (C.onGround) {
+    const np = nearestTrackPoint(C.x, C.z);
+    if (np.d > TRACK_HALF + 1) {
+      const ratio = (TRACK_HALF + 1) / np.d;
+      C.x = np.x + (C.x - np.x) * ratio;
+      C.z = np.z + (C.z - np.z) * ratio;
+      C.vx *= 0.55;
+      C.vz *= 0.55;
     }
   }
 
-  var scoreVal = document.getElementById('scoreVal');
-  var speedVal = document.getElementById('speedVal');
-  var driftVal = document.getElementById('driftVal');
-  var driftPanel = document.getElementById('drift');
-  var camTarget = new THREE.Vector3();
-  var camLook = new THREE.Vector3();
-  var clock = new THREE.Clock();
-  var menuVisible = true;
+  const driftAngle = Math.atan2(vLat, Math.abs(vFwd) + 0.1);
+  const absAng = Math.abs(driftAngle);
+  const absSpd = Math.abs(vFwd);
+  if (absAng > 0.35 && absSpd > 6 && C.onGround) {
+    C.driftActive = true;
+    C.score += absSpd * absAng * 3.5 * dt;
+    C.driftTime += dt;
+  } else {
+    C.driftActive = false;
+    C.driftTime = 0;
+  }
+}
 
-  function updateScene(dt){
-    car.position.set(C.x, C.y, C.z);
-    car.rotation.y = C.heading;
-    var cosH = Math.cos(C.heading), sinH = Math.sin(C.heading);
-    var fx = -sinH, fz = -cosH;
-    var back = 10, height = 5;
-    camTarget.set(C.x - fx*back, C.y + height, C.z - fz*back);
-    camera.position.lerp(camTarget, 1 - Math.exp(-dt*5));
-    camLook.lerp(new THREE.Vector3(C.x, C.y + 1.2, C.z), 1 - Math.exp(-dt*8));
-    camera.lookAt(camLook.x, camLook.y, camLook.z);
-    sun.position.set(C.x + 40, 70, C.z + 25);
-    sun.target.position.set(C.x, 0, C.z);
-    speedVal.textContent = Math.round(Math.hypot(C.vx, C.vz) * 3.6);
-    scoreVal.textContent = Math.floor(C.score).toLocaleString('ru-RU');
-    var vFwd = C.vx*fx + C.vz*fz;
-    var vLat = C.vx*Math.cos(C.heading) + C.vz*(-sinH);
-    var ang = Math.abs(Math.atan2(vLat, Math.abs(vFwd) + 0.1) * 180 / Math.PI);
-    if (C.driftActive && ang > 10) {
-      driftPanel
+const scoreVal = document.getElementById('scoreVal');
+const speedVal = document.getElementById('speedVal');
+const driftVal = document.getElementById('driftVal');
+const driftPanel = document.getElementById('drift');
+const camTarget = new THREE.Vector3();
+const camLook = new THREE.Vector3();
+const clock = new THREE.Clock();
+let menuVisible = true;
+
+function updateScene(dt) {
+  car.position.set(C.x, C.y, C.z);
+  car.rotation.y = C.heading;
+  const cosH = Math.cos(C.heading), sinH = Math.sin(C.heading);
+  const fx = -sinH, fz = -cosH;
+  const back = 10, height = 5;
+  camTarget.set(C.x - fx*back, C.y + height, C.z - fz*back);
+  camera.position.lerp(camTarget, 1 - Math.exp(-dt*5));
+  camLook.lerp(new THREE.Vector3(C.x, C.y + 1.2, C.z), 1 - Math.exp(-dt*8));
+  camera.lookAt(camLook.x, camLook.y, camLook.z);
+  sun.position.set(C.x + 40, 70, C.z + 25);
+  sun.target.position.set(C.x, 0, C.z);
+  speedVal.textContent = Math.round(Math.hypot(C.vx, C.vz) * 3.6);
+  scoreVal.textContent = Math.floor(C.score).toLocaleString('ru-RU');
+  const vFwd = C.vx*fx + C.vz*fz;
+  const vLat = C.vx*Math.cos(C.heading) + C.vz*(-sinH);
+  const ang = Math.abs(Math.atan2(vLat, Math.abs(vFwd) + 0.1) * 180 / Math.PI);
+  if (C.driftActive && ang > 10) {
+    driftPanel.style.opacity = '1';
+    driftVal.textContent = Math.round(ang) + '°';
+  } else {
+    driftPanel.style.opacity = '0';
+  }
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  if (!menuVisible) {
+    updatePhysics(dt);
+    updateScene(dt);
+  }
+  renderer.render(scene, camera);
+}
+
+function applyOrientation() {
+  const portrait = window.innerHeight > window.innerWidth;
+  const W = portrait ? window.innerHeight : window.innerWidth;
+  const H = portrait ? window.innerWidth : window.innerHeight;
+  camera.aspect = W / H;
+  camera.updateProjectionMatrix();
+  renderer.setSize(W, H);
+}
+
+async function enterLandscape() {
+  const el = document.documentElement;
+  try {
+    if (!document.fullscreenElement) {
+      if (el.requestFullscreen) await el.requestFullscreen({ navigationUI: 'hide' }).catch(()=>el.requestFullscreen().catch(()=>{}));
+      else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+    }
+  } catch(e) {}
+  try {
+    if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape');
+  } catch(e) {}
+  applyOrientation();
+}
+
+document.getElementById('playBtn').addEventListener('click', () => {
+  document.getElementById('menu').style.display = 'none';
+  wrap.style.display = 'block';
+  menuVisible = fal
