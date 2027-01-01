@@ -123,7 +123,7 @@ new GLTFLoader().load(MODEL_URL, (gltf) => {
   m.scale.setScalar(TARGET_LENGTH / Math.max(longSide, 0.001));
 
   if (size.x > size.z * 1.15) modelPivot.rotation.y = Math.PI/2;
-
+  modelPivot.rotation.y += Math.PI;
   modelPivot.add(m);
   modelPivot.updateMatrixWorld(true);
   box = new THREE.Box3().setFromObject(modelPivot);
