@@ -7,20 +7,17 @@
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;height:100%;overflow:hidden;background:#0a0d12;font-family:system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;color:#fff}
-
   #loader{position:fixed;inset:0;z-index:200;background:radial-gradient(circle at 50% 40%,#1a2634,#0a0d12 70%);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px}
   .loader-title{font-weight:900;font-size:32px;letter-spacing:4px;color:#ff3838;text-shadow:0 0 20px #ff383888;margin-bottom:30px}
   .loader-bar{width:min(80vw,400px);height:6px;background:#0008;border-radius:3px;overflow:hidden;border:1px solid #ff383855}
   .loader-fill{height:100%;width:0%;background:linear-gradient(90deg,#ff3838,#ff8a00);transition:width .2s}
   .loader-text{margin-top:20px;font-size:12px;letter-spacing:2px;opacity:.6;text-transform:uppercase}
-
   #menu{position:fixed;inset:0;z-index:150;background:radial-gradient(circle at 50% 30%,#1a2634,#0a0d12 70%);display:none;flex-direction:column;align-items:center;justify-content:center;padding:20px;text-align:center}
   .menu-label{font-size:11px;letter-spacing:4px;color:#ff8a00;margin-bottom:8px}
   .menu-title{font-weight:900;font-size:clamp(28px,8vw,56px);letter-spacing:3px;color:#fff;text-shadow:0 0 30px #ff383888;line-height:1}
   .menu-sub{margin-top:12px;font-size:13px;opacity:.7;margin-bottom:36px}
   #playBtn{padding:16px 60px;border-radius:12px;border:0;background:#ff3838;color:#fff;font-weight:900;font-size:20px;letter-spacing:2px;cursor:pointer;box-shadow:0 6px 0 #a01d16,0 0 30px #ff383888}
   #playBtn:active{transform:translateY(3px);box-shadow:0 3px 0 #a01d16}
-
   #wrap{position:fixed;inset:0;overflow:hidden;background:#87b5d6;display:none}
   #hud{position:fixed;left:14px;top:14px;z-index:5;text-shadow:0 1px 2px #0008}
   #hud .label{font-size:10px;opacity:.7;letter-spacing:2px}
@@ -41,20 +38,17 @@
 </style>
 </head>
 <body>
-
 <div id="loader">
   <div class="loader-title">EBISU DRIFT</div>
   <div class="loader-bar"><div class="loader-fill" id="loadFill"></div></div>
   <div class="loader-text" id="loadText">Загрузка модели…</div>
 </div>
-
 <div id="menu">
   <div class="menu-label">D1GP 2018 · HIRANO TIRE</div>
   <div class="menu-title">EBISU CIRCUIT</div>
   <div class="menu-sub">Toyota Chaser JZX100</div>
   <button id="playBtn">ИГРАТЬ</button>
 </div>
-
 <div id="wrap">
   <div id="hud"><div class="label">SCORE</div><div class="value" id="scoreVal">0</div></div>
   <div id="speed"><div class="label">SPEED</div><div class="value"><span id="speedVal">0</span> <span style="font-size:13px">км/ч</span></div></div>
@@ -66,8 +60,8 @@
 
 <script type="importmap">
 {"imports":{
-  "three":"https://unpkg.com/three@0.160.0/build/three.module.js",
-  "three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"
+  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
 }}
 </script>
 <script type="module">
@@ -75,10 +69,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const MODEL_URL = './d1gp_2018_osaka_22_hirano_tire_toyota_chaser.glb';
-
 const wrap = document.getElementById('wrap');
 
-/* ===== СЦЕНА ===== */
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x87b5d6);
 scene.fog = new THREE.Fog(0x87b5d6, 140, 420);
@@ -110,13 +102,11 @@ ground.rotation.x = -Math.PI/2;
 ground.receiveShadow = true;
 scene.add(ground);
 
-/* ===== ТРАССА EBISU ===== */
 const TRACK_W = 14;
 const waypoints = [
   [0, 30], [0, 0], [10, -20], [30, -25], [50, -20],
   [62, -5], [65, 15], [65, 35], [65, 55],
-  [65, 70],   // ← JUMP EDGE (индекс 9)
-  [65, 90], [65, 110], [55, 125], [35, 130], [15, 130],
+  [65, 70], [65, 90], [65, 110], [55, 125], [35, 130], [15, 130],
   [0, 120], [-10, 100], [-10, 75], [-5, 55], [-2, 35]
 ];
 const JUMP_EDGE = waypoints[9];
@@ -150,7 +140,6 @@ const edge = new THREE.Mesh(buildRibbon(waypoints, TRACK_W + 2),
   new THREE.MeshStandardMaterial({color:0x6a6a6a, roughness:.95}));
 edge.position.y = 0.01; edge.receiveShadow = true; scene.add(edge);
 
-// разметка
 const lineMat = new THREE.MeshBasicMaterial({color:0xffffff});
 for (let i = 0; i < waypoints.length; i++) {
   const p0 = waypoints[i], p1 = waypoints[(i+1)%waypoints.length];
@@ -167,12 +156,10 @@ for (let i = 0; i < waypoints.length; i++) {
   }
 }
 
-// стены (кроме зоны приземления — чтобы не мешать прыжку)
 const wallMat = new THREE.MeshStandardMaterial({color:0xff3838, roughness:.7});
 function buildWalls() {
   const n = waypoints.length;
   for (let i = 0; i < n; i++) {
-    // пропускаем стены в зоне прыжка и приземления (сегменты 8..11)
     if (i >= 8 && i <= 11) continue;
     const p0 = waypoints[i], p1 = waypoints[(i+1)%n];
     const dx = p1[0]-p0[0], dz = p1[1]-p0[1];
@@ -193,7 +180,6 @@ function buildWalls() {
 }
 buildWalls();
 
-// маркер прыжка (жёлтая полоса)
 const jumpMark = new THREE.Mesh(
   new THREE.PlaneGeometry(TRACK_W, 1.5),
   new THREE.MeshBasicMaterial({color:0xffff00, transparent:true, opacity:0.85})
@@ -202,7 +188,6 @@ jumpMark.rotation.x = -Math.PI/2;
 jumpMark.position.set(JUMP_EDGE[0], 0.06, JUMP_EDGE[1]);
 scene.add(jumpMark);
 
-// «горка» перед прыжком
 const rampBox = new THREE.Mesh(
   new THREE.BoxGeometry(TRACK_W, 0.6, 14),
   new THREE.MeshStandardMaterial({color:0x4a4a4a, roughness:.8})
@@ -212,7 +197,6 @@ rampBox.rotation.x = -0.18;
 rampBox.castShadow = true; rampBox.receiveShadow = true;
 scene.add(rampBox);
 
-// деревья/камни
 const trunkMat = new THREE.MeshStandardMaterial({color:0x8a6a4a, roughness:.9});
 const leafMat  = new THREE.MeshStandardMaterial({color:0x2f6b3a, roughness:.9});
 for (let i = 0; i < 110; i++) {
@@ -234,7 +218,6 @@ for (let i = 0; i < 110; i++) {
   }
 }
 
-/* ===== МАШИНА ===== */
 const car = new THREE.Group();
 const modelPivot = new THREE.Group();
 car.add(modelPivot);
@@ -260,7 +243,6 @@ new GLTFLoader().load(MODEL_URL, (gltf) => {
   modelPivot.position.z -= center.z;
   modelPivot.position.y -= box.min.y;
   m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-
   loadFill.style.width = '100%';
   loadText.textContent = 'Готово';
   setTimeout(() => {
@@ -286,7 +268,6 @@ new GLTFLoader().load(MODEL_URL, (gltf) => {
   }, 800);
 });
 
-/* ===== ВВОД ===== */
 const input = {left:false, right:false, gas:false, brake:false, handbrake:false};
 function bind(id, key) {
   const el = document.getElementById(id);
@@ -315,7 +296,6 @@ addEventListener('keyup', e => {
   if (e.key === ' ') input.handbrake = false;
 });
 
-/* ===== ФИЗИКА (DRIFT) ===== */
 const C = {
   x: waypoints[0][0], z: waypoints[0][1], y: 0,
   vx: 0, vz: 0, vy: 0,
@@ -361,7 +341,6 @@ function updatePhysics(dt) {
   let vLat = C.vx*rx + C.vz*rz;
   const speed = Math.hypot(C.vx, C.vz);
 
-  // продольная
   if (C.onGround) {
     if (throttle) {
       const power = Math.max(0.25, 1 - Math.abs(vFwd)/MAX_SPEED);
@@ -380,7 +359,6 @@ function updatePhysics(dt) {
     vFwd = Math.max(-REVERSE_MAX, Math.min(MAX_SPEED, vFwd));
   }
 
-  // боковое трение (сцепление)
   if (C.onGround) {
     let grip = GRIP_NORMAL;
     if (hb) grip = GRIP_HANDBRAKE;
@@ -388,31 +366,24 @@ function updatePhysics(dt) {
     vLat *= Math.exp(-grip * dt);
   }
 
-  // поворот
   if (C.onGround) {
     const steerAngle = steer * 0.65;
     const speedFactor = Math.min(Math.abs(vFwd)/6, 1);
     let targetYaw = steerAngle * speedFactor * STEER_RATE * Math.sign(vFwd || 1);
-
     const slipAngle = Math.atan2(vLat, Math.abs(vFwd) + 0.5);
     targetYaw -= slipAngle * SELF_ALIGN;
-
     if (hb && Math.abs(vFwd) > 3) {
       targetYaw += steer * 1.6 * speedFactor;
     }
-
     C.yawRate += (targetYaw - C.yawRate) * Math.min(1, dt * 8);
     C.heading += C.yawRate * dt;
   }
 
-  // пересобираем скорость (мировые координаты сохраняют направление)
   C.vx = fx * vFwd + rx * vLat;
   C.vz = fz * vFwd + rz * vLat;
-
   C.x += C.vx * dt;
   C.z += C.vz * dt;
 
-  // прыжок
   const distJ = Math.hypot(C.x - JUMP_EDGE[0], C.z - JUMP_EDGE[1]);
   if (C.onGround && !C.jumped && distJ < 4 && speed > 8) {
     C.vy = Math.min(14, 5 + speed * 0.3);
@@ -421,16 +392,12 @@ function updatePhysics(dt) {
   }
   if (C.jumped && distJ > 28) C.jumped = false;
 
-  // вертикаль
   if (!C.onGround) {
     C.vy -= GRAVITY * dt;
     C.y += C.vy * dt;
-    if (C.y <= 0) {
-      C.y = 0; C.vy = 0; C.onGround = true;
-    }
+    if (C.y <= 0) { C.y = 0; C.vy = 0; C.onGround = true; }
   }
 
-  // границы трассы (только на земле)
   if (C.onGround) {
     const np = nearestTrackPoint(C.x, C.z);
     if (np.d > TRACK_HALF + 1) {
@@ -442,11 +409,9 @@ function updatePhysics(dt) {
     }
   }
 
-  // дрифт-счёт
   const driftAngle = Math.atan2(vLat, Math.abs(vFwd) + 0.1);
   const absAng = Math.abs(driftAngle);
   const absSpd = Math.abs(vFwd);
-
   if (absAng > 0.35 && absSpd > 6 && C.onGround) {
     C.driftActive = true;
     C.score += absSpd * absAng * 3.5 * dt;
@@ -457,12 +422,10 @@ function updatePhysics(dt) {
   }
 }
 
-/* ===== ОТРИСОВКА / КАМЕРА / HUD ===== */
 const scoreVal = document.getElementById('scoreVal');
 const speedVal = document.getElementById('speedVal');
 const driftVal = document.getElementById('driftVal');
 const driftPanel = document.getElementById('drift');
-
 const camTarget = new THREE.Vector3();
 const camLook = new THREE.Vector3();
 const clock = new THREE.Clock();
@@ -471,26 +434,20 @@ let menuVisible = true;
 function updateScene(dt) {
   car.position.set(C.x, C.y, C.z);
   car.rotation.y = C.heading;
-
   const cosH = Math.cos(C.heading), sinH = Math.sin(C.heading);
   const fx = -sinH, fz = -cosH;
   const back = 10, height = 5;
-
   camTarget.set(C.x - fx*back, C.y + height, C.z - fz*back);
   camera.position.lerp(camTarget, 1 - Math.exp(-dt*5));
   camLook.lerp(new THREE.Vector3(C.x, C.y + 1.2, C.z), 1 - Math.exp(-dt*8));
   camera.lookAt(camLook.x, camLook.y, camLook.z);
-
   sun.position.set(C.x + 40, 70, C.z + 25);
   sun.target.position.set(C.x, 0, C.z);
-
   speedVal.textContent = Math.round(Math.hypot(C.vx, C.vz) * 3.6);
   scoreVal.textContent = Math.floor(C.score).toLocaleString('ru-RU');
-
   const vFwd = C.vx*fx + C.vz*fz;
   const vLat = C.vx*Math.cos(C.heading) + C.vz*(-sinH);
   const ang = Math.abs(Math.atan2(vLat, Math.abs(vFwd) + 0.1) * 180 / Math.PI);
-
   if (C.driftActive && ang > 10) {
     driftPanel.style.opacity = '1';
     driftVal.textContent = Math.round(ang) + '°';
@@ -509,7 +466,6 @@ function animate() {
   renderer.render(scene, camera);
 }
 
-/* ===== ОРИЕНТАЦИЯ ===== */
 function applyOrientation() {
   const portrait = innerHeight > innerWidth;
   const W = portrait ? innerHeight : innerWidth;
@@ -520,4 +476,23 @@ function applyOrientation() {
 }
 
 async function enterLandscape() {
-  const el = document.documentEleme
+  const el = document.documentElement;
+  try {
+    if (!document.fullscreenElement) {
+      if (el.requestFullscreen) await el.requestFullscreen({ navigationUI: 'hide' }).catch(()=>el.requestFullscreen().catch(()=>{}));
+      else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+    }
+  } catch(e) {}
+  try {
+    if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape');
+  } catch(e) {}
+  applyOrientation();
+}
+
+document.getElementById('playBtn').addEventListener('click', () => {
+  document.getElementById('menu').style.display = 'none';
+  wrap.style.display = 'block';
+  menuVisible = false;
+  clock.start();
+  setTimeout(applyOrientation, 100);
+  enterLa
