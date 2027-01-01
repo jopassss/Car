@@ -20,6 +20,30 @@
   .btn{width:76px;height:76px;border-radius:50%;background:rgba(255,255,255,.15);border:2px solid rgba(255,255,255,.4);color:#fff;font-size:28px;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(4px)}
   .btn:active,.btn.on{background:rgba(255,255,255,.4)}
   #gas{width:86px;height:86px;font-size:32px}
+
+  #start{
+    position:fixed;inset:0;z-index:100;
+    background:rgba(0,0,0,.65);
+    display:flex;align-items:center;justify-content:center;
+    padding:20px;
+  }
+  .start-box{
+    text-align:center;color:#fff;
+    background:rgba(10,15,25,.85);
+    border:1px solid rgba(255,255,255,.2);
+    border-radius:20px;padding:28px 24px;
+    max-width:360px;width:100%;
+    box-shadow:0 10px 40px #0008;
+  }
+  .start-title{font-weight:900;font-size:24px;letter-spacing:1px;margin-bottom:10px;color:#ff4444}
+  .start-sub{font-size:14px;opacity:.85;line-height:1.4;margin-bottom:22px}
+  #playBtn{
+    width:100%;padding:16px;border-radius:14px;border:0;
+    background:#ff3b30;color:#fff;font-weight:800;font-size:18px;
+    letter-spacing:1px;cursor:pointer;
+    box-shadow:0 6px 0 #a01d16;
+  }
+  #playBtn:active{transform:translateY(3px);box-shadow:0 3px 0 #a01d16}
 </style>
 </head>
 <body>
@@ -33,6 +57,14 @@
   <div class="pad" id="padR">
     <div class="btn" id="brake">▼</div>
     <div class="btn" id="gas">▲</div>
+  </div>
+</div>
+
+<div id="start">
+  <div class="start-box">
+    <div class="start-title">TOYOTA CHASER</div>
+    <div class="start-sub">Нажми «Играть» — игра откроется на весь экран и зафиксирует горизонтальный режим.</div>
+    <button id="playBtn">ИГРАТЬ</button>
   </div>
 </div>
 
@@ -238,26 +270,54 @@ function applyOrientation() {
   renderer.setSize(W, H);
 }
 
-let lockTried = false;
-function requestLandscape() {
-  if (lockTried) return;
-  lockTried = true;
+async function enterLandscape() {
   const el = document.documentElement;
-  const doLock = () => {
-    if (screen.orientation && screen.orientation.lock) {
-      screen.orientation.lock('landscape').catch(() => {});
+
+  // 1. Полный экран
+  try {
+    if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+      if (el.requestFullscreen) {
+        await el.requestFullscreen({ navigationUI: 'hide' }).catch(() => el.requestFullscreen().catch(()=>{}));
+      } else if (el.webkitRequestFullscreen) {
+        el.webkitRequestFullscreen();
+      }
     }
-  };
-  if (!document.fullscreenElement && el.requestFullscreen) {
-    el.requestFullscreen().then(doLock).catch(doLock);
-  } else {
-    doLock();
+  } catch (e) {}
+
+  // 2. Лок ландшафта
+  try {
+    if (screen.orientation && screen.orientation.lock) {
+      await screen.orientation.lock('landscape');
+    } else if (screen.lockOrientation) {
+      screen.lockOrientation('landscape');
+    } else if (screen.webkitLockOrientation) {
+      screen.webkitLockOrientation('landscape');
+    } else if (screen.mozLockOrientation) {
+      screen.mozLockOrientation('landscape');
+    }
+  } catch (e) {
+    // не получилось — сработает CSS-поворот
   }
+
+  applyOrientation();
 }
 
-addEventListener('pointerdown', requestLandscape, {once:true});
+document.getElementById('playBtn').addEventListener('click', () => {
+  document.getElementById('start').style.display = 'none';
+  enterLandscape();
+});
+
+document.addEventListener('fullscreenchange', () => {
+  // если вышли/вошли в полный экран — пробуем ещё раз залочить
+  if (document.fullscreenElement && screen.orientation && screen.orientation.lock) {
+    screen.orientation.lock('landscape').catch(()=>{});
+  }
+  applyOrientation();
+});
+document.addEventListener('webkitfullscreenchange', applyOrientation);
+
 addEventListener('resize', applyOrientation);
-addEventListener('orientationchange', () => setTimeout(applyOrientation, 120));
+addEventListener('orientationchange', () => setTimeout(applyOrientation, 150));
 
 applyOrientation();
 animate();
