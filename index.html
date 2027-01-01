@@ -60,8 +60,8 @@
 
 <script type="importmap">
 {"imports":{
-  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  "three":"./three.module.js",
+  "three/addons/loaders/GLTFLoader.js":"./GLTFLoader.js"
 }}
 </script>
 <script type="module">
@@ -492,4 +492,7 @@ async function enterLandscape() {
 document.getElementById('playBtn').addEventListener('click', () => {
   document.getElementById('menu').style.display = 'none';
   wrap.style.display = 'block';
-  menuVisible = fal
+  menuVisible = false;
+  clock.start();
+  setTimeout(applyOrientation, 100);
+  enterLa
